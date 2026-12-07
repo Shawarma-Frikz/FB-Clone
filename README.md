@@ -1,298 +1,267 @@
 # FB Social
 
-A full-stack social media application with a React frontend and an Express/MongoDB backend.  
-The app includes authentication, posts, stories, friends, profile customization (avatar + cover), chat, notifications, and real-time updates with Socket.IO.
-
-## Tech Stack
-
-- Frontend: React 19, Redux Toolkit, React Router, Axios, Vite, Tailwind CSS
-- Backend: Node.js, Express, MongoDB (Mongoose), JWT, Socket.IO, Multer
-- Media Storage: Cloudinary
-
-## Monorepo Structure
-
-```text
-FB/
-  Backend/      # Express API + Socket.IO server + MongoDB models
-  Frontend/     # React app (Vite) + Redux store + pages/components
-```
+A full-stack social media application with a React frontend and an Express/MongoDB backend. It brings together profiles, posts, stories, friends, messaging, notifications, and real-time updates.
 
 ## Features
 
-- Auth with JWT access/refresh tokens (register, login, token refresh, logout)
-- Protected API routes with bearer token middleware
-- Profile management:
-  - Edit name and bio
-  - Upload/change profile picture (avatar)
-  - Upload/change cover picture
-  - Image preview before save
-  - Layout ensures cover does not hide profile picture
-- Feed:
-  - Create posts with text and optional images
-  - Like/unlike posts
-  - Comment on posts
-  - Delete own posts
-- Stories:
-  - Upload image/video stories
-  - Auto-expire after 24 hours (TTL index in MongoDB)
-- Friends:
-  - Send request
-  - Accept/reject request
-  - Remove friend
-  - Suggestions list
-- Chat:
-  - One-to-one messaging
-  - Text and file/image/video attachments
-  - Typing indicators
-  - Seen receipts
-  - Online users presence
-- Notifications:
-  - Friend requests, accepted requests, likes, comments, posts, and new messages
-  - Unread notification count
-  - Mark-all-read endpoint
-  - Real-time badge updates
-  - Real-time toast popups in app shell
+- **Authentication:** Register, log in, refresh tokens, log out, and access protected routes.
+- **Profiles:** Edit your name and bio; upload or change your profile and cover photos with an image preview.
+- **Feed:** Create text or image posts, like and unlike posts, comment, and delete your own posts.
+- **Stories:** Share image or video stories that expire after 24 hours.
+- **Friends:** Send, accept, reject, and remove friend requests; view friend suggestions.
+- **Messaging:** Send one-to-one text messages and attachments, with typing indicators, seen receipts, and online presence.
+- **Notifications:** Receive activity notifications, track unread counts, and mark notifications as read.
+- **Real-time updates:** Use Socket.IO for messaging, presence, and in-app notification updates.
 
-## Architecture Overview
+## Technology
 
-### Frontend
+| Area | Technologies |
+|---|---|
+| Frontend | React 19, Redux Toolkit, React Router, Axios, Vite, Tailwind CSS |
+| Backend | Node.js, Express, MongoDB, Mongoose, JWT, Socket.IO, Multer |
+| Media storage | Cloudinary |
 
-- SPA routing in `Frontend/src/App.jsx`
-  - Public: `/login`, `/register`
-  - Protected app shell: `/app/*`
-  - Main pages: feed, profile, friends, chat, notifications
-- State management in `Frontend/src/store.js`:
-  - `auth`, `posts`, `friends`, `chat` slices
-- Shared API client in `Frontend/src/services/api.js`:
-  - Automatically injects bearer token
-  - Handles token refresh on `401` via `/auth/refresh`
-- Real-time socket client in `Frontend/src/services/socket.js`
-  - Uses `VITE_SOCKET_URL` if present
-  - Falls back to API base URL host
+## Project structure
 
-### Backend
+```text
+FB/
+├── Backend/       # Express API, Socket.IO server, and MongoDB models
+└── Frontend/      # React application, Redux store, pages, and components
+```
 
-- Express app bootstrap in `Backend/app.js`
-- HTTP server + Socket.IO initialization in `Backend/server.js`
-- MongoDB connection in `Backend/config/db.js`
-- REST routes (all except `/api/auth/*` are protected by auth middleware)
-- Socket.IO events for chat/presence and notification fanout
-- Notification realtime helpers in `Backend/sockets/realtime.js`
+## Requirements
 
-## Backend API Summary
+Install the following before starting:
 
-Base URL: `http://localhost:5000/api` (default)
+- Node.js and npm
+- A reachable MongoDB database
+- Cloudinary credentials for media uploads
 
-### Health
+## Local setup
 
-- `GET /health` - API health check
+### 1. Configure the backend
 
-### Auth
+Create `Backend/.env`:
 
-- `POST /auth/register`
-- `POST /auth/login`
-- `POST /auth/refresh`
-- `POST /auth/logout`
-- `GET /auth/me`
+```env
+PORT=5000
+MONGO_URI=mongodb://localhost:27017/fb-social
+JWT_ACCESS_SECRET=replace-with-a-long-random-secret
+JWT_REFRESH_SECRET=replace-with-a-different-long-random-secret
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CLIENT_ORIGIN=http://localhost:5173
+```
 
-### Users / Profile / Friends
+Use your actual MongoDB connection string and Cloudinary credentials. Never commit real secrets to Git.
 
-- `GET /users` - all users
-- `GET /users/profile` - current user profile
-- `PUT /users/profile` - update profile fields and/or upload `avatar` + `coverPhoto`
-- `GET /users/friends` - friend list
-- `POST /users/friends/request/:userId`
-- `POST /users/friends/request/:userId/accept`
-- `POST /users/friends/request/:userId/reject`
-- `DELETE /users/friends/:userId`
+### 2. Configure the frontend
 
-### Posts
+Create `Frontend/.env` using `Frontend/.env.example` as a guide:
 
-- `GET /posts`
-- `POST /posts` - multipart upload with optional `media[]`
-- `POST /posts/:postId/like`
-- `POST /posts/:postId/comments`
-- `DELETE /posts/:postId`
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+VITE_SOCKET_URL=http://localhost:5000
+```
 
-### Stories
+### 3. Install dependencies
 
-- `GET /stories`
-- `GET /stories/friends`
-- `POST /stories` - multipart upload with `media`
-
-### Messages / Conversations
-
-- `GET /messages/unread/count`
-- `GET /messages/:userId`
-- `POST /messages/:userId` - optional chat attachment
-- `PATCH /messages/:messageId/seen`
-- `GET /conversations`
-
-### Notifications
-
-- `GET /notifications`
-- `GET /notifications/unread/count`
-- `PATCH /notifications/read-all`
-
-## Socket.IO Events
-
-### Client emits
-
-- `conversation:join` `{ userId }`
-- `typing` `{ receiverId }`
-- `stop-typing` `{ receiverId }`
-- `message:send` `{ receiverId, text, attachment? }`
-- `message:seen` `{ messageId }`
-
-### Server emits
-
-- `users:online` `User[]`
-- `typing` `{ userId }`
-- `stop-typing` `{ userId }`
-- `message:new` `{ message }`
-- `message:seen` `{ messageId, seen, by }`
-- `notification:new` `notification`
-
-## Data Model Highlights
-
-- `User`: auth fields, avatar, cover photo, bio, friends, friend request state
-- `Post`: user, content, media URLs, likes, comments
-- `Story`: user, media URL, `expiresAt` with TTL auto-delete
-- `Conversation`: members, last message
-- `Message`: sender/receiver, text/media, attachment metadata, seen status
-- `Notification`: recipient, sender, type, optional post reference, read status
-
-## Environment Variables
-
-Create `Backend/.env` with at least:
-
-- `PORT` (optional; defaults to `5000`)
-- `MONGO_URI` (or `MONGODB_URI`)
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `JWT_ACCESS_EXPIRES_IN` (optional; default `15m`)
-- `JWT_REFRESH_EXPIRES_IN` (optional; default `7d`)
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-- `CLIENT_ORIGIN` (recommended for Socket.IO CORS)
-
-Create `Frontend/.env` (see `Frontend/.env.example`):
-
-- `VITE_API_BASE_URL` (example: `http://localhost:5000/api`)
-- `VITE_SOCKET_URL` (optional; example: `http://localhost:5000`)
-
-## Local Development
-
-## 1) Install dependencies
-
-From each project:
+Run these commands from the repository root:
 
 ```bash
 cd Backend
 npm install
-
 cd ../Frontend
 npm install
 ```
 
-## 2) Run backend
+### 4. Start the application
+
+Start the backend in one terminal:
 
 ```bash
 cd Backend
 npm run dev
 ```
 
-Server starts at `http://localhost:5000` by default.
-
-## 3) Run frontend
+Start the frontend in another terminal:
 
 ```bash
 cd Frontend
 npm run dev
 ```
 
-Vite default is `http://localhost:5173`.
+The backend defaults to `http://localhost:5000`; Vite usually serves the frontend at `http://localhost:5173`.
 
-## Build / Production Commands
+## API overview
 
-### Frontend
+Base URL: `http://localhost:5000/api`
 
-- `npm run build` - production build
-- `npm run preview` - serve built assets locally
+### Health
 
-### Backend
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Check API availability |
 
-- `npm start` - run server
+### Authentication
 
-## File Upload Rules (Backend)
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/auth/register` | Register an account |
+| `POST` | `/auth/login` | Sign in |
+| `POST` | `/auth/refresh` | Refresh the session |
+| `POST` | `/auth/logout` | Sign out and revoke the refresh-token lineage |
+| `GET` | `/auth/me` | Get the current user |
 
-- Profile images (`avatar`, `coverPhoto`): image only, max `5MB`
-- Post media (`media[]`): image only, max `5MB` each, up to 5 files
-- Story media (`media`): image/video, max `20MB`
-- Chat attachment (`attachment`): any file type, max `25MB`
+### Users, profiles, and friends
 
-## Authentication Flow
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/users` | List users |
+| `GET` | `/users/profile` | Get the current profile |
+| `PUT` | `/users/profile` | Update profile fields and/or upload `avatar` and `coverPhoto` |
+| `GET` | `/users/friends` | List friends |
+| `POST` | `/users/friends/request/:userId` | Send a friend request |
+| `POST` | `/users/friends/request/:userId/accept` | Accept a friend request |
+| `POST` | `/users/friends/request/:userId/reject` | Reject a friend request |
+| `DELETE` | `/users/friends/:userId` | Remove a friend |
 
-1. Frontend sends login/register.
-2. Backend returns `accessToken`, `refreshToken`, and user data.
-3. Frontend stores tokens in local storage (`authStorage`).
-4. API client adds `Authorization: Bearer <accessToken>`.
-5. If access token expires, client calls `/auth/refresh` and retries request.
-6. Logout invalidates refresh token lineage by incrementing `tokenVersion`.
+### Posts and stories
 
-## Frontend Pages
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/posts` | Get the feed |
+| `POST` | `/posts` | Create a post; optional multipart field `media[]` |
+| `POST` | `/posts/:postId/like` | Like or unlike a post |
+| `POST` | `/posts/:postId/comments` | Add a comment |
+| `DELETE` | `/posts/:postId` | Delete your own post |
+| `GET` | `/stories` | Get stories |
+| `GET` | `/stories/friends` | Get friends’ stories |
+| `POST` | `/stories` | Create a story; multipart field `media` |
 
-- `LoginPage` / `RegisterPage` - authentication
-- `HomeFeedPage` - stories, post composer, feed
-- `ProfilePage` - profile view/edit, avatar + cover upload with preview
-- `FriendsPage` - request management and suggestions
-- `ChatPage` - conversations and realtime chat
-- `NotificationsPage` - activity list and read handling
+### Messages and conversations
 
-## Realtime Notifications and Toasts
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/messages/unread/count` | Get the unread message count |
+| `GET` | `/messages/:userId` | Get messages with a user |
+| `POST` | `/messages/:userId` | Send a message; optional chat attachment |
+| `PATCH` | `/messages/:messageId/seen` | Mark a message as seen |
+| `GET` | `/conversations` | List conversations |
 
-- Backend emits `notification:new` when notification records are created.
-- Frontend `AppShell` listens globally and:
-  - increments notification badge
-  - shows dismissible toast popup
-- `NotificationsPage` listens and refreshes list automatically.
+### Notifications
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/notifications` | List notifications |
+| `GET` | `/notifications/unread/count` | Get the unread notification count |
+| `PATCH` | `/notifications/read-all` | Mark all notifications as read |
+
+Unless an endpoint is explicitly public, API routes require a valid access token.
+
+## Real-time events
+
+The client and server communicate over Socket.IO.
+
+### Client emits
+
+| Event | Data |
+|---|---|
+| `conversation:join` | `{ userId }` |
+| `typing` | `{ receiverId }` |
+| `stop-typing` | `{ receiverId }` |
+| `message:send` | `{ receiverId, text, attachment? }` |
+| `message:seen` | `{ messageId }` |
+
+### Server emits
+
+| Event | Data |
+|---|---|
+| `users:online` | `User[]` |
+| `typing` | `{ userId }` |
+| `stop-typing` | `{ userId }` |
+| `message:new` | `{ message }` |
+| `message:seen` | `{ messageId, seen, by }` |
+| `notification:new` | Notification |
+
+The frontend app shell listens for new notifications to update the unread badge and show a dismissible toast. The notifications page refreshes when new activity arrives.
+
+## Authentication flow
+
+1. The frontend submits a registration or login request.
+2. The backend returns access and refresh tokens with user data.
+3. The frontend stores the session through its `authStorage` module.
+4. The shared API client sends the access token as a Bearer token.
+5. When an access token expires, the client calls `/auth/refresh` and retries the original request.
+6. Logout revokes the refresh-token lineage by incrementing the user’s `tokenVersion`.
+
+Review the token storage approach and XSS protections before deploying the application publicly.
+
+## Media upload limits
+
+| Upload | Accepted media | Limit |
+|---|---|---|
+| Profile avatar and cover photo | Images | 5 MB each |
+| Post media | Images | 5 MB each, up to 5 files |
+| Story media | Images or video | 20 MB |
+| Chat attachment | As accepted by the backend | 25 MB |
+
+The backend uses Multer for uploads and Cloudinary for media storage. Confirm the server’s validation rules before changing these limits.
+
+## Data model overview
+
+- **User:** Authentication fields, profile details, avatar and cover URLs, friends, and friend-request state.
+- **Post:** Author, content, media URLs, likes, and comments.
+- **Story:** Author, media URL, and expiration time; stories expire after 24 hours using a MongoDB TTL index.
+- **Conversation:** Members and last-message information.
+- **Message:** Sender, receiver, text or media attachment, and seen status.
+- **Notification:** Recipient, sender, event type, optional post reference, and read status.
+
+## Build and production
+
+Frontend:
+
+```bash
+cd Frontend
+npm run build
+npm run preview
+```
+
+Backend:
+
+```bash
+cd Backend
+npm start
+```
 
 ## Troubleshooting
 
-- `401 Not authorized`:
-  - verify backend JWT secrets are set
-  - confirm frontend has valid tokens in local storage
-- Media upload fails:
-  - confirm Cloudinary env vars
-  - check file type/size against upload limits
-- Socket not connecting:
-  - verify `VITE_SOCKET_URL` and backend `CLIENT_ORIGIN`
-  - ensure access token exists and is valid
-- No notifications in real-time:
-  - ensure backend socket server is running
-  - confirm user is connected (logged in, app shell loaded)
+- **401 Unauthorized:** Check that the backend secrets are configured and the session is still valid.
+- **Media upload fails:** Check Cloudinary credentials, file type, and size limits.
+- **Socket.IO does not connect:** Check `VITE_SOCKET_URL`, `CLIENT_ORIGIN`, and that the backend server is running.
+- **No real-time notifications:** Confirm that the user is signed in, the app shell is loaded, and the socket connection is active.
 
-## Security Notes
+## Security notes
 
-- Never commit real secrets (`.env`) to version control.
-- Rotate JWT and Cloudinary credentials if exposed.
-- Restrict CORS (`CLIENT_ORIGIN`) in production.
-- Use HTTPS and secure deployment settings in production.
+- Never commit `.env` files, JWT secrets, or Cloudinary credentials.
+- Rotate credentials immediately if they are exposed.
+- Restrict CORS origins in production.
+- Use HTTPS and secure production cookie/server settings.
+- Keep protected routes behind authentication middleware.
+- Validate uploaded files and enforce size limits on the server.
+- Do not expose tokens or private user data in logs or API responses.
 
-## Future Improvements
+## Future improvements
 
-- Add automated tests (unit/integration/e2e)
-- Add request validation layer (e.g. schema validation)
-- Add pagination for posts/messages/notifications
-- Add stronger role-based authorization if needed
-- Add Docker and CI/CD setup
+- Add automated unit, integration, and end-to-end tests.
+- Add or strengthen request validation.
+- Add pagination for posts, messages, and notifications.
+- Review token storage and production session protections.
+- Add Docker and CI/CD workflows.
 
 ## License
 
-No explicit license is currently defined in the repository.
-#   F B - C l o n e  
- #   F B - C l o n e  
- #   F B - C l o n e  
- #   F B - C l o n e  
- 
+No license is currently specified. Add a license before allowing others to reuse or distribute this project.
